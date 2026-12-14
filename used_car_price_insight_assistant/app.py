@@ -6,6 +6,8 @@ import streamlit as st
 import pandas as pd
 import plotly.graph_objects as go
 
+from dotenv import load_dotenv
+load_dotenv()
 # Optional Groq integration
 try:
     from groq import Groq
