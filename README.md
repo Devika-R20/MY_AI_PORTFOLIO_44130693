@@ -25,7 +25,7 @@
 
 **Live Application:** [Open Used Car Price Insight Assistant]https://myaiportfolio44130693-duanoubavrgyxt6f9gkm83.streamlit.app/
 
-**Source Code:** [View Project Files](https://github.com/[your-username]/[your-repo]/blob/main/4-mini-project/AI-27_Used_Car_Price_Insight_Assistant)
+**Source Code:** [View Project Files](https://github.com/Devika-R20/MY_AI_PORTFOLIO_44130693/tree/main/4-mini-project/AI-27_Used_Car_Price_Insight_Assistant)
 
 ## Learning Reflection
 Through this portfolio, I explored prompt engineering, AI-assisted development, productivity tools and Python application development. I applied these skills by developing an AI-based Used Car Price Insight Assistant and documenting my learning journey, including where AI-generated code needed checking.
