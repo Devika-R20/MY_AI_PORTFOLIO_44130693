@@ -1,22 +1,18 @@
-USED CAR PRICE INSIGHT ASSISTANT (AI-27) - START HERE
+AI-27 USED CAR PRICE INSIGHT ASSISTANT
 
-1. Open a terminal in this folder.
-2. python -m venv .venv
-3. .venv\Scripts\activate          (Windows)
-4. pip install -r requirements.txt
-5. streamlit run app.py            (opens http://localhost:8501)
+1. Extract the ZIP file.
+2. Open the folder containing app.py in VS Code.
+3. Open Terminal > New Terminal.
+4. Run:
+   py -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install --upgrade pip
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+   .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+   .\.venv\Scripts\python.exe -m streamlit run app.py
+5. Open http://localhost:8501 in your browser.
+6. Keep the terminal open. Press Ctrl+C to stop the app.
 
-Optional - AI insights:
-   Copy .streamlit/secrets.toml.example to .streamlit/secrets.toml
-   and put your own Groq API key in it. NEVER upload secrets.toml to GitHub.
-
-Run the tests:
-   python -m unittest discover -s tests -v
-
-Where things are:
-   app.py        Streamlit app (pages, form, chart, Groq call)
-   car_utils.py  Core logic without Streamlit (cleaning, matching, classification, prompt)
-   data/         used_cars.csv (252 synthetic records)
-   prompts/      Prompt used for Groq AI insights
-   tests/        Offline unit tests
-   test-log.md   Test results
+If py is not recognised, use python instead.
+If Windows says Application Control blocked pyarrow._compute, follow the
+Windows security-policy troubleshooting section in README.md.
+Groq AI is optional; price analysis works without an API key.

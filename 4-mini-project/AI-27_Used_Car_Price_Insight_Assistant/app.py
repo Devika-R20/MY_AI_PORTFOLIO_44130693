@@ -1,81 +1,332 @@
+
 import os
 from pathlib import Path
+from dotenv import load_dotenv
+
+
+load_dotenv()
+
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
 import streamlit as st
 import pandas as pd
 import plotly.graph_objects as go
 from dotenv import load_dotenv
 
+from car_utils import (
+    OPTIONAL_COLUMNS,
+    analyse_price,
+    build_prompt,
+    load_dataset_csv,
+)
+
+# --------------------------------------------------
+# 1. APPLICATION CONFIGURATION
+# --------------------------------------------------
+
 load_dotenv()
 
-# Optional Groq integration
-try:
-    from groq import Groq
-except ImportError:
-    Groq = None
-
-
-# --------------------------------------------------
-# 1. PAGE CONFIGURATION
-# --------------------------------------------------
+BASE_DIR = Path(__file__).resolve().parent
+DATA_FILE = BASE_DIR / "data" / "used_cars.csv"
 
 st.set_page_config(
-    page_title="Used Car Price Insight Assistant",
+    page_title="Car Insight | Used Car Price Assistant",
     page_icon="🚗",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded",
 )
+
+# --------------------------------------------------
+# 2. PROFESSIONAL DESIGN SYSTEM
+# --------------------------------------------------
 
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap');
-.stApp, .stApp h1, .stApp h2, .stApp h3, .stApp p, .stApp label, .stApp button p {
-    font-family: 'Manrope', sans-serif;
-}
-.stApp { background: #f5f6f8; color: #14213d; }
-header[data-testid="stHeader"] { background: transparent; }
-.block-container { max-width: 1150px; padding-top: 3.5rem; }
-h1, h2, h3 { color: #14213d !important; letter-spacing: -0.02em; }
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
 
-[data-testid="stSidebar"] { background: #14213d; }
-[data-testid="stSidebar"] h1, [data-testid="stSidebar"] p,
-[data-testid="stSidebar"] [data-testid="stMetricValue"] { color: #ffffff !important; }
-[data-testid="stSidebar"] button {
-    justify-content: flex-start; background: transparent !important;
-    border: 0 !important; border-radius: 8px;
+:root {
+    --navy: #14243D;
+    --navy-light: #243F60;
+    --red: #C83E52;
+    --red-dark: #A92D42;
+    --white: #FFFFFF;
+    --page: #F3F6FA;
+    --ink: #18283F;
+    --muted: #65748A;
+    --border: #DFE6EF;
+    --green: #16794B;
 }
-[data-testid="stSidebar"] button:hover { background: #243559 !important; }
-[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"],
-[data-testid="stSidebar"] button[kind="primary"] { background: #f2b705 !important; }
-[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] *,
-[data-testid="stSidebar"] button[kind="primary"] * { color: #14213d !important; }
 
-[data-testid="stMain"] div.stButton > button,
-[data-testid="stMain"] div.stFormSubmitButton > button,
-[data-testid="stMain"] div.stDownloadButton > button {
-    background: #f2b705 !important; border: 0 !important;
-    border-radius: 8px; padding: 0.65rem 1.4rem;
+/* Main application */
+.stApp {
+    background-color: var(--page);
+    color: var(--ink);
+    font-family: 'DM Sans', sans-serif;
 }
-[data-testid="stMain"] button * { color: #14213d !important; font-weight: 800; }
 
-[data-testid="stMain"] [data-testid="stMetric"], [data-testid="stForm"], .step-card {
-    background: #ffffff; border: 1px solid #e3e6ec; border-radius: 12px;
-    padding: 20px; box-shadow: 0 2px 8px rgba(20,33,61,0.06);
+html, body, [class*="css"] {
+    font-family: 'DM Sans', sans-serif;
 }
-[data-testid="stMain"] [data-testid="stMetricValue"] {
-    color: #14213d !important; font-weight: 800;
+
+.block-container {
+    max-width: 1250px;
+    padding-top: 2rem;
+    padding-bottom: 3rem;
 }
-.step-card { min-height: 160px; color: #14213d; }
-.hero { background: #14213d; border-radius: 16px; padding: 48px 40px; margin-bottom: 24px; }
-.hero h1 { color: #ffffff !important; font-size: 2.5rem; max-width: 640px; }
-.hero p { color: #c9d1e3 !important; font-size: 1.05rem; max-width: 560px; }
-.band { display: flex; margin-top: 28px; max-width: 560px; text-align: center; font-weight: 800; }
-.band span { padding: 8px; color: #14213d; }
+
+/* Headings */
+h1, h2, h3, h4 {
+    color: var(--navy) !important;
+    font-weight: 800 !important;
+}
+
+p, label, li {
+    color: #34445B;
+}
+
+[data-testid="stCaptionContainer"] {
+    color: var(--muted) !important;
+}
+
+/* Sidebar */
+[data-testid="stSidebar"] {
+    background: linear-gradient(180deg, #14243D, #1E3858);
+}
+
+[data-testid="stSidebar"] > div:first-child {
+    background: transparent;
+}
+
+[data-testid="stSidebar"] h1,
+[data-testid="stSidebar"] h2,
+[data-testid="stSidebar"] h3,
+[data-testid="stSidebar"] p,
+[data-testid="stSidebar"] label,
+[data-testid="stSidebar"] [data-testid="stMetricLabel"],
+[data-testid="stSidebar"] [data-testid="stMetricValue"],
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] {
+    color: #FFFFFF !important;
+}
+
+[data-testid="stSidebar"] hr {
+    border-color: rgba(255,255,255,0.2);
+}
+
+/* Sidebar navigation */
+[data-testid="stSidebar"] .stButton > button {
+    width: 100%;
+    min-height: 48px;
+    background: #263F5E !important;
+    color: #FFFFFF !important;
+    border: 1px solid #49617E !important;
+    border-radius: 10px !important;
+    font-weight: 700 !important;
+    transition: 0.2s ease;
+}
+
+[data-testid="stSidebar"] .stButton > button p,
+[data-testid="stSidebar"] .stButton > button span {
+    color: #FFFFFF !important;
+}
+
+[data-testid="stSidebar"] .stButton > button:hover {
+    background: #3B5879 !important;
+    border-color: #FFFFFF !important;
+}
+
+[data-testid="stSidebar"] .stButton > button[kind="primary"] {
+    background: var(--red) !important;
+    border-color: var(--red) !important;
+}
+
+/* Hero section */
+.hero {
+    background: linear-gradient(120deg, #14243D, #294D72);
+    padding: 45px;
+    border-radius: 20px;
+    margin-bottom: 28px;
+    box-shadow: 0 10px 28px rgba(20,36,61,0.13);
+}
+
+.hero h1 {
+    color: #FFFFFF !important;
+    font-size: 2.5rem;
+    line-height: 1.2;
+}
+
+.hero p {
+    color: #E5ECF5 !important;
+    font-size: 1.08rem;
+    line-height: 1.7;
+    max-width: 760px;
+}
+
+/* Section headings */
+.section-label {
+    color: var(--red);
+    font-weight: 800;
+    font-size: 0.78rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+}
+
+/* Metric cards */
+[data-testid="stMetric"] {
+    background: #FFFFFF;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    box-shadow: 0 3px 12px rgba(20,36,61,0.04);
+}
+
+[data-testid="stMetricLabel"] {
+    color: var(--muted) !important;
+    font-weight: 600;
+}
+
+[data-testid="stMetricValue"] {
+    color: var(--navy) !important;
+    font-weight: 800;
+}
+
+/* Workflow cards */
+.step-card {
+    background: #FFFFFF;
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--red);
+    border-radius: 13px;
+    padding: 22px;
+    min-height: 155px;
+    box-shadow: 0 3px 12px rgba(20,36,61,0.04);
+}
+
+.step-card h4 {
+    color: var(--navy) !important;
+    margin-bottom: 10px;
+}
+
+.step-card p {
+    color: #596A80 !important;
+    line-height: 1.6;
+}
+
+/* Forms */
+[data-testid="stForm"] {
+    background: #FFFFFF;
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    padding: 24px;
+}
+
+/* Inputs */
+.stTextInput input,
+.stNumberInput input,
+.stSelectbox div[data-baseweb="select"],
+.stMultiSelect div[data-baseweb="select"] {
+    background: #FFFFFF !important;
+    color: var(--ink) !important;
+    border-color: #BCC9D8 !important;
+    border-radius: 9px !important;
+}
+
+/* Buttons */
+.stButton > button,
+.stFormSubmitButton > button,
+.stDownloadButton > button {
+    min-height: 43px;
+    border-radius: 9px !important;
+    font-weight: 700 !important;
+}
+
+.stButton > button[kind="primary"],
+.stFormSubmitButton > button[kind="primary"] {
+    background: var(--red) !important;
+    color: #FFFFFF !important;
+    border: 1px solid var(--red) !important;
+}
+
+.stButton > button[kind="primary"]:hover,
+.stFormSubmitButton > button[kind="primary"]:hover {
+    background: var(--red-dark) !important;
+    border-color: var(--red-dark) !important;
+}
+
+.stDownloadButton > button {
+    background: var(--navy) !important;
+    color: #FFFFFF !important;
+    border: 1px solid var(--navy) !important;
+}
+
+/* Result card */
+.result-card {
+    padding: 24px;
+    border-radius: 14px;
+    color: #FFFFFF;
+    margin: 18px 0;
+}
+
+.result-card h2 {
+    color: #FFFFFF !important;
+    margin: 0;
+}
+
+.result-card p {
+    color: #FFFFFF !important;
+    margin-top: 8px;
+}
+
+/* Charts and tables */
+[data-testid="stDataFrame"] {
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    overflow: hidden;
+}
+
+[data-testid="stPlotlyChart"] {
+    background: #FFFFFF;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 8px;
+}
+
+/* Alerts */
+[data-testid="stAlert"] {
+    border-radius: 10px;
+}
+
+/* Divider */
+hr {
+    border-color: var(--border) !important;
+}
+
+/* Mobile */
+@media (max-width: 768px) {
+    .block-container {
+        padding: 1rem;
+    }
+
+    .hero {
+        padding: 25px;
+    }
+
+    .hero h1 {
+        font-size: 1.8rem;
+    }
+
+    .step-card {
+        min-height: auto;
+    }
+
+    [data-testid="stForm"] {
+        padding: 14px;
+    }
+}
 </style>
 """, unsafe_allow_html=True)
 
 
 # --------------------------------------------------
-# 2. SESSION STATE
+# 3. SESSION STATE
 # --------------------------------------------------
 
 if "page" not in st.session_state:
@@ -87,150 +338,53 @@ if "analysis" not in st.session_state:
 if "history" not in st.session_state:
     st.session_state.history = []
 
+if "ai_result" not in st.session_state:
+    st.session_state.ai_result = None
+
 
 def navigate(page):
     st.session_state.page = page
 
 
 # --------------------------------------------------
-# 3. LOAD CSV DATASET
+# 4. DATASET
 # --------------------------------------------------
 
-BASE_DIR = Path(__file__).resolve().parent
+@st.cache_data(show_spinner="Loading vehicle dataset...")
+def get_dataset(csv_path):
+    return load_dataset_csv(csv_path)
 
-possible_files = [
-    BASE_DIR / "data" / "used_cars.csv",
-    BASE_DIR / "used_cars.csv"
-]
-
-DATA_FILE = next((f for f in possible_files if f.exists()), None)
-
-REQUIRED_COLUMNS = [
-    "car_id", "brand", "model", "year",
-    "km_driven", "fuel", "owners", "price_lakhs"
-]
-
-OPTIONAL_COLUMNS = [
-    "variant", "transmission", "location",
-    "condition", "insurance_status"
-]
-
-
-@st.cache_data
-def load_dataset(file_path):
-    df = pd.read_csv(file_path)
-
-    df.columns = (
-        df.columns.str.strip()
-        .str.lower()
-        .str.replace(" ", "_")
-    )
-
-    missing = [c for c in REQUIRED_COLUMNS if c not in df.columns]
-
-    if missing:
-        raise ValueError(
-            "Missing required CSV columns: " + ", ".join(missing)
-        )
-
-    for col in ["year", "km_driven", "owners", "price_lakhs"]:
-        df[col] = pd.to_numeric(df[col], errors="coerce")
-
-    for col in ["car_id", "brand", "model", "fuel"]:
-        df[col] = df[col].astype("string").str.strip()
-
-    df["car_id"] = df["car_id"].fillna("Unknown")
-
-    df = df.dropna(subset=REQUIRED_COLUMNS)
-
-    return df[
-        (df["year"] > 1900)
-        & (df["km_driven"] >= 0)
-        & (df["owners"] >= 0)
-        & (df["price_lakhs"] > 0)
-    ]
-
-
-df = pd.DataFrame()
-dataset_error = None
-
-if DATA_FILE is None:
-    dataset_error = (
-        "Dataset not found. Place used_cars.csv inside the data folder."
-    )
-else:
-    try:
-        df = load_dataset(str(DATA_FILE))
-    except Exception as error:
-        dataset_error = str(error)
-
-
-# --------------------------------------------------
-# 4. GROQ AI FUNCTION
-# --------------------------------------------------
 
 def get_groq_key():
     key = os.getenv("GROQ_API_KEY")
 
+    if key:
+        return key
+
     try:
-        if not key:
-            key = st.secrets.get("GROQ_API_KEY", None)
+        return st.secrets.get("GROQ_API_KEY")
     except Exception:
-        pass
+        return None
 
-    return key
 
+# --------------------------------------------------
+# 5. OPTIONAL AI INSIGHTS
+# --------------------------------------------------
 
 def generate_ai_insights(analysis):
+
     api_key = get_groq_key()
 
     if not api_key:
         return (
-            "Groq API key is not configured. "
-            "The price analysis is still available. "
-            "Add GROQ_API_KEY to your Streamlit secrets "
-            "to enable AI recommendations."
+            "AI insights are not enabled. Add GROQ_API_KEY "
+            "to your environment or Streamlit secrets to enable them. "
+            "The price analysis works without AI."
         )
 
-    if Groq is None:
-        return "Groq package is not installed. Run: pip install groq"
-
-    if analysis["median"] is None:
-        median_text = "Not available"
-        difference_text = "Not available"
-    else:
-        median_text = f"{analysis['median']:.2f} lakhs"
-        difference_text = f"{analysis['difference_percent']:.2f}%"
-
-    prompt = f"""
-    You are a used-car buying assistant.
-
-    Analyse the following information.
-
-    Brand: {analysis['brand']}
-    Model: {analysis['model']}
-    Manufacturing year: {analysis['year']}
-    Kilometres driven: {analysis['km_driven']}
-    Fuel: {analysis['fuel']}
-    Previous owners: {analysis['owners']}
-    Asking price: {analysis['asking_price']} lakhs
-    Comparable cars: {analysis['count']}
-    Median price: {median_text}
-    Price result: {analysis['result']}
-    Price difference: {difference_text}
-
-    Provide:
-    1. A simple explanation of the price result.
-    2. A used car inspection checklist.
-    3. Exactly three negotiation suggestions.
-    4. A buying recommendation.
-
-    Do not invent vehicle inspection results or claim that
-    you have verified the car's actual condition.
-    Clearly explain that the dataset is sample data if applicable.
-    """
-
     try:
+        from groq import Groq
+
         client = Groq(api_key=api_key)
 
         response = client.chat.completions.create(
@@ -238,456 +392,758 @@ def generate_ai_insights(analysis):
             messages=[
                 {
                     "role": "system",
-                    "content": "You are a helpful used-car price assistant."
+                    "content": (
+                        "You are a careful used-car price assistant. "
+                        "Give practical, honest advice. Do not claim "
+                        "that the dataset represents live market prices."
+                    ),
                 },
-                {"role": "user", "content": prompt}
+                {
+                    "role": "user",
+                    "content": build_prompt(analysis),
+                },
             ],
             temperature=0.5,
-            max_tokens=3000
+            max_tokens=1800,
         )
 
-        return response.choices[0].message.content
+        return (
+            response.choices[0].message.content
+            or "The AI returned an empty response."
+        )
 
-    except Exception as error:
-        return f"AI service is temporarily unavailable: {error}"
+    except ImportError:
+        return "Groq is not installed. Run: pip install groq"
 
-
-# --------------------------------------------------
-# 5. PRICE ANALYSIS FUNCTION
-# --------------------------------------------------
-
-def analyse_car(brand, model, year, km_driven, fuel, owners, asking_price):
-
-    similar = df[
-        (df["brand"].str.lower() == brand.lower())
-        & (df["model"].str.lower() == model.lower())
-        & (df["year"].between(year - 2, year + 2))
-        & (df["km_driven"].between(
-            max(0, km_driven - 20000), km_driven + 20000
-        ))
-    ].copy()
-
-    result_data = {
-        "brand": brand,
-        "model": model,
-        "year": year,
-        "km_driven": km_driven,
-        "fuel": fuel,
-        "owners": owners,
-        "asking_price": asking_price,
-        "similar": similar,
-        "count": len(similar),
-        "median": None,
-        "result": "NOT ENOUGH DATA",
-        "difference": None,
-        "difference_percent": None
-    }
-
-    if len(similar) < 3:
-        return result_data
-
-    median_price = float(similar["price_lakhs"].median())
-    difference = asking_price - median_price
-    difference_percent = (difference / median_price) * 100
-
-    if abs(difference_percent) <= 10:
-        result = "FAIR PRICE"
-    elif difference_percent > 10:
-        result = "HIGH PRICE"
-    else:
-        result = "LOW PRICE"
-
-    result_data.update({
-        "median": median_price,
-        "result": result,
-        "difference": difference,
-        "difference_percent": difference_percent
-    })
-
-    return result_data
+    except Exception as exc:
+        return (
+            "The AI service could not complete the request. "
+            "Check your API key and internet connection. "
+            f"Details: {exc}"
+        )
 
 
 # --------------------------------------------------
-# 6. SIDEBAR NAVIGATION
+# 6. LOAD DATA
+# --------------------------------------------------
+
+df = pd.DataFrame()
+dataset_error = None
+
+try:
+    df = get_dataset(str(DATA_FILE))
+except Exception as exc:
+    dataset_error = str(exc)
+
+
+# --------------------------------------------------
+# 7. SIDEBAR NAVIGATION
 # --------------------------------------------------
 
 with st.sidebar:
-    st.title("Car Insight")
-    st.caption("Used Car Price Assistant")
+
+    st.markdown(
+        """
+        <div style="padding:10px 0 15px 0;">
+            <h1 style="color:white !important;font-size:28px;">
+                🚗 Car Insight
+            </h1>
+            <p style="color:#D9E4F1 !important;">
+                Used Car Price Intelligence
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
     st.divider()
 
-    for label, page in [
-        (":material/home: Home", "Home"),
-        (":material/directions_car: Car Details", "Car Details"),
-        (":material/monitoring: Dashboard", "Dashboard"),
-        (":material/info: About", "About")
-    ]:
+    st.caption("MAIN MENU")
+
+    pages = [
+        ("⌂   Home", "Home"),
+        ("🚘   Vehicle Assessment", "Car Details"),
+        ("▥   Price Dashboard", "Dashboard"),
+        ("ⓘ   About Project", "About"),
+    ]
+
+    for label, page in pages:
         st.button(
             label,
             key=f"nav_{page}",
-            type="primary" if st.session_state.page == page else "secondary",
+            type=(
+                "primary"
+                if st.session_state.page == page
+                else "secondary"
+            ),
             on_click=navigate,
             args=(page,),
-            use_container_width=True
+            use_container_width=True,
         )
 
     st.divider()
 
-    if not dataset_error:
-        st.metric("Dataset Records", len(df))
-        st.metric("Brands Covered", df["brand"].nunique())
+    st.caption("DATASET OVERVIEW")
+
+    if dataset_error:
+        st.error("Dataset could not be loaded.")
+    else:
+        st.metric("Total vehicles", len(df))
+        st.metric("Available brands", df["brand"].nunique())
+
+    st.divider()
+
+    st.caption("CAR INSIGHT")
+    st.markdown(
+        "<p style='color:#D9E4F1 !important;font-size:12px;'>"
+        "Data-driven decisions for smarter used-car purchases."
+        "</p>",
+        unsafe_allow_html=True,
+    )
 
 
 # --------------------------------------------------
-# 7. HOME PAGE
+# 8. HOME PAGE
 # --------------------------------------------------
 
 if st.session_state.page == "Home":
 
-    st.markdown("""
-    <div class="hero">
-        <h1>Know if a used car is fairly priced</h1>
-        <p>Compare an asking price with similar listings and get
-        AI-assisted advice before you negotiate.</p>
-        <div class="band">
-            <span style="flex:1;background:#8ec5ff">Low price</span>
-            <span style="flex:1;background:#8fe0b0">Fair: within 10%</span>
-            <span style="flex:1;background:#ffab9f">High price</span>
+    st.markdown(
+        """
+        <div class="hero">
+            <div class="section-label" style="color:#F5A6B2;">
+                SMARTER VEHICLE DECISIONS
+            </div>
+            <h1>Buy smarter. Know the price. Drive with confidence.</h1>
+            <p>
+                Evaluate a used car's asking price using comparable
+                vehicle records, understand the price difference,
+                and make a more informed purchasing decision.
+            </p>
         </div>
-    </div>
-    """, unsafe_allow_html=True)
+        """,
+        unsafe_allow_html=True,
+    )
 
     if dataset_error:
-        st.error(dataset_error)
+        st.error(f"Dataset error: {dataset_error}")
     else:
-        col1, col2, col3 = st.columns(3)
-        col1.metric("Dataset Records", len(df))
-        col2.metric("Brands Covered", df["brand"].nunique())
-        col3.metric("Price Method", "Median")
-
-    st.subheader("How it works")
-
-    steps = [
-        ("1. Enter details",
-         "Choose the car, year, kilometres, fuel, owners and asking price."),
-        ("2. Compare listings",
-         "Pandas finds same-model listings within the selected year "
-         "and kilometre ranges."),
-        ("3. Understand the result",
-         "See the median comparison and optional AI explanations "
-         "and suggestions.")
-    ]
-
-    for column, (heading, text) in zip(st.columns(3), steps):
-        column.markdown(
-            f'<div class="step-card"><h4 style="color:#0b1f3a">{heading}</h4>'
-            f'<p>{text}</p></div>',
-            unsafe_allow_html=True
+        st.markdown(
+            '<div class="section-label">DATA AT A GLANCE</div>',
+            unsafe_allow_html=True,
         )
 
-    st.divider()
-    st.subheader("Ready to check a price?")
+        a, b, c = st.columns(3)
 
-    if st.button("Check a car price", type="primary"):
-        navigate("Car Details")
-        st.rerun()
+        a.metric("Vehicles analysed", f"{len(df):,}")
+        b.metric("Brands available", df["brand"].nunique())
+        c.metric("Analysis method", "Median")
+
+    st.write("")
+
+    st.markdown(
+        '<div class="section-label">OUR PROCESS</div>',
+        unsafe_allow_html=True,
+    )
+
+    st.header("A simpler way to evaluate a used car")
+
+    columns = st.columns(3)
+
+    cards = [
+        (
+            "01",
+            "Enter vehicle details",
+            "Provide the brand, model, manufacturing year, "
+            "kilometres, fuel type, owners and asking price.",
+        ),
+        (
+            "02",
+            "Compare similar vehicles",
+            "Find matching vehicles using the same brand and model, "
+            "with year and kilometre ranges.",
+        ),
+        (
+            "03",
+            "Understand the result",
+            "Review the median price, price difference, "
+            "comparable vehicles and visual analysis.",
+        ),
+    ]
+
+    for col, (number, heading, body) in zip(columns, cards):
+
+        col.markdown(
+            f"""
+            <div class="step-card">
+                <div style="color:#C83E52;font-size:13px;
+                            font-weight:800;letter-spacing:2px;">
+                    STEP {number}
+                </div>
+                <h4>{heading}</h4>
+                <p>{body}</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    st.write("")
+    st.write("")
+
+    left, right = st.columns([3, 1])
+
+    with left:
+        st.subheader("Ready to evaluate a vehicle?")
+        st.caption(
+            "Start an assessment and compare its asking price "
+            "with similar vehicles in the dataset."
+        )
+
+    with right:
+        if st.button(
+            "Start Assessment →",
+            type="primary",
+            use_container_width=True,
+        ):
+            navigate("Car Details")
+            st.rerun()
 
 
 # --------------------------------------------------
-# 8. CAR DETAILS PAGE
+# 9. VEHICLE ASSESSMENT PAGE
 # --------------------------------------------------
 
 elif st.session_state.page == "Car Details":
 
-    st.title("Enter Car Details")
-    st.write("Enter the second-hand car information below.")
+    st.title("Vehicle Assessment")
 
-    if dataset_error:
-        st.error(dataset_error)
-        st.stop()
-
-    brand_list = sorted(df["brand"].dropna().unique().tolist())
-
-    if not brand_list:
-        st.error("No valid car brands found in the dataset.")
-        st.stop()
-
-    # Brand and model sit outside the form so that
-    # the model list updates as soon as the brand changes
-    pick1, pick2 = st.columns(2)
-
-    brand = pick1.selectbox("Car Brand", brand_list)
-
-    model_list = sorted(
-        df.loc[df["brand"] == brand, "model"].dropna().unique().tolist()
+    st.caption(
+        "Enter vehicle information to evaluate its asking price "
+        "against comparable records."
     )
 
-    model = pick2.selectbox("Car Model", model_list)
+    if dataset_error:
+        st.error(f"Cannot open the dataset: {dataset_error}")
+        st.stop()
+
+    brands = sorted(df["brand"].dropna().unique().tolist())
+
+    if not brands:
+        st.error("No brands are available in the dataset.")
+        st.stop()
+
+    left, right = st.columns(2)
+
+    brand = left.selectbox("Car Brand", brands)
+
+    models = sorted(
+        df.loc[df["brand"] == brand, "model"]
+        .dropna()
+        .unique()
+        .tolist()
+    )
+
+    if not models:
+        st.error("No models are available for this brand.")
+        st.stop()
+
+    model = right.selectbox("Car Model", models)
+
+    st.write("")
+
+    st.markdown(
+        '<div class="section-label">VEHICLE INFORMATION</div>',
+        unsafe_allow_html=True,
+    )
 
     with st.form("car_details_form"):
 
-        col1, col2 = st.columns(2)
+        c1, c2 = st.columns(2)
 
-        with col1:
+        with c1:
+
             year = st.number_input(
                 "Manufacturing Year",
-                min_value=1990, max_value=2026, value=2020, step=1
+                min_value=1990,
+                max_value=2026,
+                value=2020,
+                step=1,
             )
 
             km_driven = st.number_input(
                 "Kilometres Driven",
-                min_value=0, max_value=1000000, value=40000, step=1000
+                min_value=0,
+                max_value=1_000_000,
+                value=40_000,
+                step=1_000,
             )
 
-            fuel = st.selectbox(
-                "Fuel Type",
-                sorted(df["fuel"].dropna().unique().tolist())
+            fuel_types = sorted(
+                df["fuel"].dropna().unique().tolist()
             )
 
-        with col2:
+            if not fuel_types:
+                st.error("No fuel types are available.")
+                st.stop()
+
+            fuel = st.selectbox("Fuel Type", fuel_types)
+
+        with c2:
+
             owners = st.selectbox(
-                "Number of Previous Owners", [0, 1, 2, 3, 4, 5]
+                "Number of Previous Owners",
+                [0, 1, 2, 3, 4, 5],
             )
 
             asking_price = st.number_input(
-                "Asking Price (in lakhs)",
-                min_value=0.1, max_value=500.0, value=5.0, step=0.1
+                "Asking Price (₹ lakhs)",
+                min_value=0.1,
+                max_value=500.0,
+                value=5.0,
+                step=0.1,
             )
 
+        st.write("")
+
         submitted = st.form_submit_button(
-            "Analyse Price", type="primary", use_container_width=True
+            "Analyse Vehicle Price",
+            type="primary",
+            use_container_width=True,
         )
 
     if submitted:
-        result = analyse_car(
-            brand, model, int(year), int(km_driven),
-            fuel, int(owners), float(asking_price)
-        )
 
-        st.session_state.analysis = result
-        st.session_state.pop("ai_result", None)
+        try:
 
-        st.session_state.history.append({
-            "Brand": brand,
-            "Model": model,
-            "Year": int(year),
-            "Asking Price": float(asking_price),
-            "Result": result["result"]
-        })
+            result = analyse_price(
+                df,
+                brand,
+                model,
+                int(year),
+                int(km_driven),
+                fuel,
+                int(owners),
+                float(asking_price),
+            )
 
-        navigate("Dashboard")
-        st.rerun()
+            st.session_state.analysis = result
+            st.session_state.ai_result = None
+
+            st.session_state.history.append({
+                "Brand": brand,
+                "Model": model,
+                "Year": int(year),
+                "Asking Price (₹ L)": float(asking_price),
+                "Result": result["result"],
+            })
+
+            navigate("Dashboard")
+            st.rerun()
+
+        except Exception as exc:
+            st.error(f"Could not analyse this vehicle: {exc}")
 
 
 # --------------------------------------------------
-# 9. DASHBOARD PAGE
+# 10. PRICE ANALYSIS DASHBOARD
 # --------------------------------------------------
 
 elif st.session_state.page == "Dashboard":
 
-    st.title("Price Analysis Dashboard")
+    st.title("Vehicle Price Intelligence")
+
+    st.caption(
+        "Review the estimated price position and comparable vehicle data."
+    )
 
     analysis = st.session_state.analysis
 
     if analysis is None:
-        st.info("Please enter car details to view the analysis.")
 
-        if st.button("Start Analysis"):
+        st.info(
+            "No vehicle analysis is available yet. "
+            "Start an assessment to view the dashboard."
+        )
+
+        if st.button("Start Vehicle Assessment", type="primary"):
             navigate("Car Details")
             st.rerun()
 
     else:
-        st.subheader(
+
+        st.markdown(
+            '<div class="section-label">ASSESSMENT SUMMARY</div>',
+            unsafe_allow_html=True,
+        )
+
+        st.header(
             f"{analysis['brand']} {analysis['model']} "
             f"({analysis['year']})"
         )
 
-        col1, col2, col3 = st.columns(3)
+        a, b, c = st.columns(3)
 
-        col1.metric("Asking Price", f"₹{analysis['asking_price']:.2f} L")
-        col2.metric("Comparable Cars", analysis["count"])
-
-        if analysis["median"] is not None:
-            col3.metric("Median Price", f"₹{analysis['median']:.2f} L")
-        else:
-            col3.metric("Median Price", "Unavailable")
-
-        st.divider()
-
-        banners = {
-            "FAIR PRICE": ("#146c43", "✅", "Close to similar listings."),
-            "HIGH PRICE": ("#b42318", "⚠️", "Above similar listings. Negotiate."),
-            "LOW PRICE": ("#1769aa", "📉", "Below similar listings. Check why."),
-            "NOT ENOUGH DATA": (
-                "#8a5300", "❔", "Fewer than 3 comparable cars."
-            )
-        }
-        colour, icon, note = banners[analysis["result"]]
-
-        st.markdown(
-            f'<div style="background:{colour};color:#ffffff;padding:22px;'
-            f'border-radius:14px;font-size:18px;margin-bottom:16px">'
-            f'<b style="font-size:28px">{icon} {analysis["result"]}</b>'
-            f'<br>{note}</div>',
-            unsafe_allow_html=True
+        a.metric(
+            "Asking price",
+            f"₹{analysis['asking_price']:.2f} L",
         )
 
+        b.metric(
+            "Comparable vehicles",
+            analysis["count"],
+        )
+
+        c.metric(
+            "Median comparable price",
+            (
+                f"₹{analysis['median']:.2f} L"
+                if analysis["median"] is not None
+                else "Unavailable"
+            ),
+        )
+
+        # Result classification
+        result_styles = {
+            "FAIR PRICE": (
+                "#16794B",
+                "The asking price is within 10% of the comparable median.",
+            ),
+            "HIGH PRICE": (
+                "#B42318",
+                "The asking price is more than 10% above the median.",
+            ),
+            "LOW PRICE": (
+                "#1769AA",
+                "The asking price is more than 10% below the median.",
+            ),
+            "NOT ENOUGH DATA": (
+                "#8A5300",
+                "At least 3 comparable vehicle records are required.",
+            ),
+        }
+
+        colour, message = result_styles.get(
+            analysis["result"],
+            ("#52627A", "Review the analysis details below."),
+        )
+
+        st.markdown(
+            f"""
+            <div class="result-card"
+                 style="background:{colour};">
+                <div style="font-size:12px;font-weight:800;
+                            letter-spacing:2px;opacity:.9;">
+                    PRICE ASSESSMENT RESULT
+                </div>
+                <h2>{analysis['result']}</h2>
+                <p>{message}</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        similar = analysis["similar"]
+
         if analysis["median"] is not None:
 
-            st.markdown("### Price Comparison")
-
-            col1, col2 = st.columns(2)
-
-            col1.metric(
-                "Price Difference", f"₹{analysis['difference']:.2f} L"
+            st.markdown(
+                '<div class="section-label">PRICE COMPARISON</div>',
+                unsafe_allow_html=True,
             )
-            col2.metric(
-                "Difference Percentage",
-                f"{analysis['difference_percent']:.2f}%"
+
+            p1, p2 = st.columns(2)
+
+            p1.metric(
+                "Price difference",
+                f"₹{analysis['difference']:.2f} L",
+            )
+
+            p2.metric(
+                "Difference from median",
+                f"{analysis['difference_percent']:.2f}%",
             )
 
             median = analysis["median"]
             asking = analysis["asking_price"]
-            top = max(median * 1.5, asking * 1.1)
 
-            chart = go.Figure(go.Indicator(
-                mode="gauge+number",
-                value=asking,
-                number={"prefix": "₹", "suffix": " L"},
-                title={"text": "Asking price against the fair range"},
-                gauge={
-                    "axis": {"range": [0, top]},
-                    "bar": {"color": "#14213d", "thickness": 0.3},
-                    "steps": [
-                        {"range": [0, median * 0.9], "color": "#8ec5ff"},
-                        {"range": [median * 0.9, median * 1.1], "color": "#8fe0b0"},
-                        {"range": [median * 1.1, top], "color": "#ffab9f"}
-                    ]
-                }
-            ))
-            chart.update_layout(height=330, font_color="#14213d",
-                                paper_bgcolor="#ffffff")
-            st.plotly_chart(chart, use_container_width=True, theme=None)
+            upper = max(median * 1.5, asking * 1.15, 1)
 
-        if not analysis["similar"].empty:
-            listings = analysis["similar"]
-
-            st.markdown("### Market Range")
-
-            r1, r2, r3 = st.columns(3)
-            r1.metric("Lowest", f"₹{listings['price_lakhs'].min():.2f} L")
-            r2.metric("Highest", f"₹{listings['price_lakhs'].max():.2f} L")
-            cheaper = (listings["price_lakhs"] < analysis["asking_price"]).sum()
-            r3.metric("Cheaper Listings", f"{cheaper} of {len(listings)}")
-
-            scatter = go.Figure()
-            scatter.add_trace(go.Scatter(
-                x=listings["km_driven"],
-                y=listings["price_lakhs"],
-                mode="markers",
-                name="Comparable cars",
-                marker=dict(size=11, color="#1769aa")
-            ))
-            scatter.add_trace(go.Scatter(
-                x=[analysis["km_driven"]],
-                y=[analysis["asking_price"]],
-                mode="markers",
-                name="Your car",
-                marker=dict(size=20, color="#ff8a1f", symbol="star")
-            ))
-            scatter.update_layout(
-                title="Price vs Kilometres Driven",
-                xaxis_title="Kilometres driven",
-                yaxis_title="Price (in lakhs)",
-                template="plotly_white",
-                font_color="#0b1f3a"
+            gauge = go.Figure(
+                go.Indicator(
+                    mode="gauge+number",
+                    value=asking,
+                    number={
+                        "prefix": "₹",
+                        "suffix": " L",
+                        "font": {"color": "#14243D"},
+                    },
+                    title={
+                        "text": "Asking Price Compared with Median",
+                        "font": {"color": "#14243D"},
+                    },
+                    gauge={
+                        "axis": {
+                            "range": [0, upper],
+                            "tickcolor": "#65748A",
+                        },
+                        "bar": {"color": "#C83E52"},
+                        "bgcolor": "#FFFFFF",
+                        "borderwidth": 1,
+                        "bordercolor": "#DFE6EF",
+                        "steps": [
+                            {
+                                "range": [0, median * 0.9],
+                                "color": "#E6EDF5",
+                            },
+                            {
+                                "range": [
+                                    median * 0.9,
+                                    median * 1.1,
+                                ],
+                                "color": "#D6F0E1",
+                            },
+                            {
+                                "range": [median * 1.1, upper],
+                                "color": "#F9DFE2",
+                            },
+                        ],
+                    },
+                )
             )
-            st.plotly_chart(scatter, use_container_width=True, theme=None)
 
+            gauge.update_layout(
+                height=330,
+                paper_bgcolor="#FFFFFF",
+                font={"color": "#14243D"},
+                margin=dict(l=30, r=30, t=65, b=25),
+            )
+
+            st.plotly_chart(
+                gauge,
+                use_container_width=True,
+            )
+
+        # Comparable vehicles
         st.divider()
-        st.subheader("Comparable Cars")
 
-        similar = analysis["similar"]
+        st.markdown(
+            '<div class="section-label">MARKET COMPARISON DATA</div>',
+            unsafe_allow_html=True,
+        )
+
+        st.header("Comparable Vehicles")
 
         if not similar.empty:
+
             display_columns = [
-                c for c in REQUIRED_COLUMNS + OPTIONAL_COLUMNS
-                if c in similar.columns
+                column
+                for column in OPTIONAL_COLUMNS + [
+                    "car_id",
+                    "brand",
+                    "model",
+                    "year",
+                    "km_driven",
+                    "fuel",
+                    "owners",
+                    "price_lakhs",
+                ]
+                if column in similar.columns
             ]
 
             st.dataframe(
                 similar[display_columns],
                 use_container_width=True,
-                hide_index=True
+                hide_index=True,
             )
 
             st.download_button(
-                "Download Comparable Cars",
-                similar[display_columns].to_csv(index=False),
+                "Download Comparable Vehicle Data",
+                data=similar[display_columns]
+                .to_csv(index=False)
+                .encode("utf-8"),
                 file_name="comparable_cars.csv",
-                mime="text/csv"
+                mime="text/csv",
             )
-        else:
-            st.info("No comparable cars found.")
 
+            # Scatter chart
+            chart = go.Figure()
+
+            chart.add_trace(
+                go.Scatter(
+                    x=similar["km_driven"],
+                    y=similar["price_lakhs"],
+                    mode="markers",
+                    name="Comparable Vehicles",
+                    marker={
+                        "size": 10,
+                        "color": "#52769E",
+                        "opacity": 0.75,
+                    },
+                )
+            )
+
+            chart.add_trace(
+                go.Scatter(
+                    x=[analysis["km_driven"]],
+                    y=[analysis["asking_price"]],
+                    mode="markers",
+                    name="Your Vehicle",
+                    marker={
+                        "size": 17,
+                        "color": "#C83E52",
+                        "symbol": "star",
+                    },
+                )
+            )
+
+            chart.update_layout(
+                title="Vehicle Price vs Kilometres Driven",
+                xaxis_title="Kilometres Driven",
+                yaxis_title="Price (₹ lakhs)",
+                template="plotly_white",
+                height=430,
+                font={"color": "#14243D"},
+                legend=dict(orientation="h", y=-0.2),
+            )
+
+            st.plotly_chart(
+                chart,
+                use_container_width=True,
+            )
+
+        else:
+            st.warning(
+                "No comparable vehicles were found for these details."
+            )
+
+        # AI assistant
         st.divider()
-        st.subheader("AI Assistant")
+
+        st.markdown(
+            '<div class="section-label">OPTIONAL AI SUPPORT</div>',
+            unsafe_allow_html=True,
+        )
+
+        st.header("AI Price Insights")
+
+        st.caption(
+            "AI assistance is optional. The main price analysis "
+            "does not require an API key."
+        )
 
         if st.button("Generate AI Insights", type="primary"):
-            with st.spinner("Generating AI recommendations..."):
-                st.session_state.ai_result = generate_ai_insights(analysis)
 
-        if "ai_result" in st.session_state:
+            with st.spinner("Preparing AI insights..."):
+
+                st.session_state.ai_result = generate_ai_insights(
+                    analysis
+                )
+
+        if st.session_state.ai_result:
             st.markdown(st.session_state.ai_result)
 
+        # New assessment
         st.divider()
 
-        if st.button("Analyse Another Car"):
+        if st.button(
+            "＋ Analyse Another Vehicle",
+            use_container_width=True,
+        ):
+
             st.session_state.analysis = None
-            st.session_state.pop("ai_result", None)
+            st.session_state.ai_result = None
+
             navigate("Car Details")
             st.rerun()
 
+        # History
         if st.session_state.history:
-            st.subheader("Previous Analyses")
+
+            st.divider()
+
+            st.header("Previous Assessments")
 
             st.dataframe(
                 pd.DataFrame(st.session_state.history),
                 use_container_width=True,
-                hide_index=True
+                hide_index=True,
             )
 
 
 # --------------------------------------------------
-# 10. ABOUT PAGE
+# 11. ABOUT PAGE
 # --------------------------------------------------
 
 elif st.session_state.page == "About":
 
-    st.title("About the Project")
+    st.title("About Car Insight")
 
-    st.markdown("""
-The Used Car Price Insight Assistant helps users understand
-whether a second-hand car's asking price is fair compared with
-similar cars in a sample dataset.
+    st.caption(
+        "Project overview, technology stack and assessment methodology."
+    )
 
-**Technologies used:**
-- Python
-- Streamlit
-- Pandas
-- Groq API
-- Plotly
-- CSV Dataset
+    st.markdown(
+        """
+        <div class="hero">
+            <h1>Used Car Price Insight Assistant</h1>
+            <p>
+                A data-driven application designed to help users
+                understand used-car asking prices by comparing
+                vehicle details with similar dataset records.
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-**Price analysis:**
-- Same brand and model
-- Manufacturing year within ±2 years
-- Kilometres within ±20,000 km
-- Median price comparison
-- Minimum 3 comparable cars
-""")
+    st.header("Project Objective")
+
+    st.write(
+        "The objective of this project is to analyse a used car's "
+        "asking price and classify it as fair, high or low based "
+        "on comparable vehicles in the supplied dataset."
+    )
+
+    st.divider()
+
+    st.header("Technology Stack")
+
+    t1, t2, t3, t4 = st.columns(4)
+
+    t1.metric("Language", "Python")
+    t2.metric("Framework", "Streamlit")
+    t3.metric("Data Analysis", "Pandas")
+    t4.metric("Visualisation", "Plotly")
+
+    st.divider()
+
+    st.header("Comparison Methodology")
+
+    st.markdown(
+        """
+        - Same vehicle brand and model.
+        - Manufacturing year within ±2 years.
+        - Kilometres driven within ±20,000 km.
+        - Median price calculated from comparable records.
+        - At least 3 comparable records are required.
+        - Within ±10% of the median is classified as FAIR PRICE.
+        - More than 10% above the median is HIGH PRICE.
+        - More than 10% below the median is LOW PRICE.
+        """
+    )
+
+    st.divider()
+
+    st.header("Project Limitations")
 
     st.warning(
-        "This application uses the available CSV dataset. "
-        "Its results are estimates, not verified market valuations."
+        "The included dataset is synthetic sample data. "
+        "It is not a live market feed and cannot verify vehicle "
+        "condition, accident history, ownership documents or "
+        "the actual market value of a vehicle."
     )
+
+    st.caption(
+        "Car Insight | Used Car Price Insight Assistant"
+    )
+
