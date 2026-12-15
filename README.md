@@ -12,11 +12,11 @@
 - Testing and Debugging
 
 ## Portfolio Sections
-1. [Prompt Templates]
-2. [AI-Assisted Coding](https://github.com/[your-username]/[your-repo]/blob/main/2-ai-coding)
-3. [AI for Productivity](https://github.com/[your-username]/[your-repo]/blob/main/3-productivity)
-4. [Individual AI Mini-Project – Used Car Price Insight Assistant](https://github.com/[your-username]/[your-repo]/blob/main/4-mini-project)
-5. [Learning Reflection](https://github.com/[your-username]/[your-repo]/blob/main/5-reflection.md)
+1. [Prompt Templates](https://myaiportfolio44130693-duanoubavrgyxt6f9gkm83.streamlit.app/)
+2. [AI-Assisted Coding](https://github.com/Devika-R20/MY_AI_PORTFOLIO_44130693/tree/main/2-ai-coding)
+3. [AI for Productivity](https://github.com/Devika-R20/MY_AI_PORTFOLIO_44130693/tree/main/3-productivity)
+4. [Individual AI Mini-Project – Used Car Price Insight Assistant](https://github.com/Devika-R20/MY_AI_PORTFOLIO_44130693/tree/main/4-mini-project)
+5. [Learning Reflection](https://github.com/Devika-R20/MY_AI_PORTFOLIO_44130693/blob/main/5-reflection.md)
 
 ## Individual AI Mini-Project
 **Project:** AI-27 Used Car Price Insight Assistant
