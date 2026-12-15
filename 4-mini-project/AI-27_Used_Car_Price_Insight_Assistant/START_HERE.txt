@@ -1,0 +1,22 @@
+USED CAR PRICE INSIGHT ASSISTANT (AI-27) - START HERE
+
+1. Open a terminal in this folder.
+2. python -m venv .venv
+3. .venv\Scripts\activate          (Windows)
+4. pip install -r requirements.txt
+5. streamlit run app.py            (opens http://localhost:8501)
+
+Optional - AI insights:
+   Copy .streamlit/secrets.toml.example to .streamlit/secrets.toml
+   and put your own Groq API key in it. NEVER upload secrets.toml to GitHub.
+
+Run the tests:
+   python -m unittest discover -s tests -v
+
+Where things are:
+   app.py        Streamlit app (pages, form, chart, Groq call)
+   car_utils.py  Core logic without Streamlit (cleaning, matching, classification, prompt)
+   data/         used_cars.csv (252 synthetic records)
+   prompts/      Prompt used for Groq AI insights
+   tests/        Offline unit tests
+   test-log.md   Test results
