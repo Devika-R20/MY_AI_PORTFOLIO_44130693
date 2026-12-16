@@ -1,7 +1,7 @@
 # Personal AI Portfolio
 
-**Name:** [Your Name] ([Register Number])
-**Programme:** [Your Programme, e.g. BE - ECE]
+**Name:**   DEVIKA R(44130693)
+**Programme:** [BE - ECE]
 
 ## Skills Learned
 - Prompt Engineering
