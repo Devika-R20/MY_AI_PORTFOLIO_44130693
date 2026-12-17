@@ -1,11 +1,5 @@
 # Summary
 
-**Task:** Use AI to summarize my project in a short paragraph for the portfolio.
-
-**Prompt used:**
-> Summarize my project in 5 lines for a portfolio README, in simple English.
-
----
 
 **Project:** Used Car Price Insight Assistant (AI-27)
 
