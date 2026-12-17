@@ -1,7 +1,5 @@
 # Slide Outline – Used Car Price Insight Assistant
 
-**Prompt used:**
-> Create a 7-slide outline to present my mini-project to my trainer. Keep each slide to 3 bullet points.
 
 ## Slide 1 – Title
 - Used Car Price Insight Assistant (AI-27)
