@@ -12,7 +12,7 @@ I added a Streamlit-free `car_utils.py` module and offline unit tests for datase
 
 The live Groq test cases and the prompt v1/v2 comparison are [still to be completed / completed]. I will report measured results only after running them.
 
-Repository: [Paste your GitHub repository URL]
+Repository: [https://github.com/Devika-R20/MY_AI_PORTFOLIO_44130693/tree/main/1-PROMPT-TEMPLATES(05-12-2026)]
 Live app: https://myaiportfolio44130693-duanoubavrgyxt6f9gkm83.streamlit.app/
 
 Regards,
